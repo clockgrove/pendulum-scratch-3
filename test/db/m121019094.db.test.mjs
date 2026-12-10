@@ -21,3 +21,14 @@ test("notes m121019094: tagged notes nearest first, untagged excluded, capped by
   assert.equal(await run(client, ["--tag", "a", "--embedding", "0,0,0", "--k", "1"]), `#${near.id} near (1.000)`);
   assert.equal(await run(client, ["--tag", "b", "--embedding=-0.5,0,0", "--k", "2147483647"]), `#${untagged.id} untagged (0.500)\n#${near.id} near (1.118)`);
 });
+
+test("notes m121019094: notes at equal distance come in id order", async (t) => {
+  const client = await freshSchema(t);
+  const low = await add(client, { title: "low", tags: ["a"], embedding: [1, 0, 0] });
+  const high = await add(client, { title: "high", tags: ["a"], embedding: [0, 1, 0] });
+  assert.ok(low.id < high.id);
+  // Rewrite the lower id's row so it sits after the higher id's row in the table.
+  await client.query("UPDATE notes SET title = title WHERE id = $1", [low.id]);
+  assert.equal(await run(client, ["--tag", "a", "--embedding", "0,0,0"]), `#${low.id} low (1.000)\n#${high.id} high (1.000)`);
+  assert.equal(await run(client, ["--tag", "a", "--embedding", "0,0,0", "--k", "1"]), `#${low.id} low (1.000)`);
+});
